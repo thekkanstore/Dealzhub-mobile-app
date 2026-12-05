@@ -37,6 +37,7 @@ import {
 } from '../../utils/measurement/measurementUtils';
 import { TKCloseCircleIcon } from '../../components/Common/Icons/TKCircledCloseIcon';
 import { fontFamily } from '../../config/styles/fontFamily';
+import { getStoreSubscriptionState } from '../../utils/common/storeStatusUtils';
 
 const ProductUpdateForm = () => {
     const { mutate: createProduct, isPending: createProductLoader } = useAddNewProduct();
@@ -209,7 +210,19 @@ const ProductUpdateForm = () => {
         }
     };
 
-    if (!isUpdate && storeDetails?.vendorStatus?.toLowerCase() === 'pending') {
+    const storeSubState = storeDetails ? getStoreSubscriptionState(storeDetails) : null;
+    if (!isUpdate && storeDetails && storeSubState && !storeSubState.canManageProducts) {
+        const blockTitle = storeSubState.isPaymentPending
+            ? 'Payment Required'
+            : storeSubState.isExpired
+                ? 'Subscription Expired'
+                : 'Store Pending Approval';
+        const blockMessage = storeSubState.isPaymentPending
+            ? 'Complete your store subscription payment before adding products.'
+            : storeSubState.isExpired
+                ? 'Your subscription has expired. Renew your plan to add products.'
+                : 'Wait for approval to add product';
+
         return (
             <View style={{flex: 1, backgroundColor: colors.primaryBackgroundColor}}>
                 <TKHeader
@@ -218,10 +231,10 @@ const ProductUpdateForm = () => {
                 />
                 <View style={{flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 30}}>
                     <Text style={{fontSize: 18, fontWeight: 'bold', color: colors.primaryTextColor, marginBottom: 10}}>
-                        Store Pending Approval
+                        {blockTitle}
                     </Text>
                     <Text style={{fontSize: 14, color: colors.secondaryTextColor, textAlign: 'center', marginBottom: 20}}>
-                        Wait for approval to add product
+                        {blockMessage}
                     </Text>
                     <TKButton title="Go Back" onPress={() => navigation.goBack()} type="primary" style={{width: '100%'}} />
                 </View>

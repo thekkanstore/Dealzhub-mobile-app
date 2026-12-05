@@ -220,8 +220,9 @@ const CategoryHeaderTabBar: React.FC<Props> = ({
     );
   };
 
-  if (!isFromProductDetails && storeDetails.vendorStatus !== 'approved' && storeDetails.vendorStatus !== 'private') {
-    const status = (storeDetails.vendorStatus || '').toLowerCase();
+  const normalizedVendorStatus = (storeDetails.vendorStatus || '').toLowerCase();
+  if (!isFromProductDetails && normalizedVendorStatus !== 'approved' && normalizedVendorStatus !== 'private') {
+    const status = normalizedVendorStatus;
     const isPending = status === 'pending' || !status;
     const isRejected = status === 'rejected';
 

@@ -11,6 +11,7 @@ import {navigationStrings} from '../../../navigation/navigationStrings';
 import {VendorService} from '../../../services/vendor/vendorService';
 import TKRenderIf from '../../Common/TKRenderIf/TKRenderIf';
 import {useAppSelector} from '../../../redux/hooks';
+import {getStoreSubscriptionState, isStoreOwnerUser} from '../../../utils/common/storeStatusUtils';
 
 interface Props {
   storeDetails: IStoreTable;
@@ -28,15 +29,7 @@ const StoreDetailsCard: React.FC<Props> = ({
 
   const isOwner = useMemo(() => {
     if (propIsStoreOwner !== undefined) return propIsStoreOwner;
-    if (!storeDetails) return false;
-    const currentUserId = user?.user?.id;
-    const currentUserEmail = user?.user?.email?.trim().toLowerCase();
-    const storeEmail = storeDetails.email?.trim().toLowerCase();
-    const storeUserId = storeDetails.userId;
-
-    if (currentUserId && storeUserId && currentUserId === storeUserId) return true;
-    if (currentUserEmail && storeEmail && currentUserEmail === storeEmail) return true;
-    return false;
+    return isStoreOwnerUser(storeDetails, user);
   }, [propIsStoreOwner, user, storeDetails]);
 
   const handleEditStore = () => {
@@ -48,18 +41,11 @@ const StoreDetailsCard: React.FC<Props> = ({
   const handleAddProduct = () => {
     navigation.navigate(navigationStrings.PRODUCT_UPDATE);
   };
-  const isPendingStatus = storeDetails?.vendorStatus?.toLowerCase() === 'pending';
-  const isPaymentPending = storeDetails?.paymentStatus === 'pending' || storeDetails?.paymentStatus === 'FAILED' || (isPendingStatus && storeDetails?.paymentStatus !== 'PAID');
-
-  let subscriptionEndDate: Date | null = null;
-  if (storeDetails?.subscriptionEndDate) {
-    // @ts-ignore
-    subscriptionEndDate = storeDetails.subscriptionEndDate.toDate
-      ? // @ts-ignore
-        storeDetails.subscriptionEndDate.toDate()
-      : new Date(storeDetails.subscriptionEndDate);
-  }
-  const isExpired = subscriptionEndDate ? new Date() > subscriptionEndDate : false;
+  const {
+    isPendingStatus,
+    isPaymentPending,
+    isExpired,
+  } = getStoreSubscriptionState(storeDetails);
 
   const formattedAddress = [storeDetails?.address, storeDetails?.city, storeDetails?.state]
     .filter(Boolean)
