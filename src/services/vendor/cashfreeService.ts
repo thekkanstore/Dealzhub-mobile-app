@@ -43,7 +43,9 @@ export const createCashfreeMobileOrder = async (params: CreateOrderParams) => {
     customerName: cleanName,
     customerEmail: cleanEmail,
     customerPhone: cleanPhone.length === 10 ? cleanPhone : '9999999999',
-    returnUrl: returnUrl || `dealszhub://payment-status?order_id={order_id}`,
+    returnUrl:
+      returnUrl ||
+      `https://dealzhub.co.in/payment-status?order_id=${encodeURIComponent(orderId)}&source=app`,
   };
 
   const response = await fetch(`${CASHFREE_CONFIG.SERVICE_URL}/create-order`, {
@@ -75,7 +77,9 @@ export const getCashfreeCheckoutUrl = (orderId: string, paymentSessionId?: strin
  * Creates a Cashfree payment order and returns the web checkout URL.
  */
 export const initiateCashfreeWebPayment = async (params: CreateOrderParams): Promise<string> => {
-  const returnUrl = params.returnUrl || `dealszhub://payment-status?order_id=${params.orderId}`;
+  const returnUrl =
+    params.returnUrl ||
+    `https://dealzhub.co.in/payment-status?order_id=${encodeURIComponent(params.orderId)}&source=app`;
 
   const orderData = await createCashfreeMobileOrder({
     ...params,

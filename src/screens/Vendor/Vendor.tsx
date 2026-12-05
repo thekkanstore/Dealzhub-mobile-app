@@ -1,5 +1,5 @@
-import React, {useMemo} from 'react';
-import {StyleSheet, Text, View, Image} from 'react-native';
+import React, {useEffect, useMemo, useRef} from 'react';
+import {AppState, StyleSheet, Text, View, Image} from 'react-native';
 
 import TKHeader from '../../components/Common/TKHeader/TKHeader';
 import {strings} from '../../utils/language/langauageUtils';
@@ -20,6 +20,10 @@ import {VendorService} from '../../services/vendor/vendorService';
 import {fontFamily} from '../../config/styles/fontFamily';
 import {useAppSelector} from '../../redux/hooks';
 import {updateGuestStatus} from '../../redux/userSlice';
+import {getStoreSubscriptionState, isStoreOwnerUser} from '../../utils/common/storeStatusUtils';
+import {verifyCashfreeMobileOrder} from '../../services/vendor/cashfreeService';
+import {activateStoreSubscriptionAfterPayment} from '../../services/firestore/storeFirestoreService';
+import {queryClient} from '../../../App';
 
 interface Props {
   navigation: VendorScreenNavigationProp;
@@ -33,16 +37,60 @@ const Vendor: React.FC<Props> = ({navigation, route}) => {
   const {user, isGuest} = useAppSelector(state => state.user);
 
   const isStoreOwner = useMemo(() => {
-    if (!storeDetails) return false;
-    const currentUserId = user?.user?.id;
-    const currentUserEmail = user?.user?.email?.trim().toLowerCase();
-    const storeEmail = storeDetails.email?.trim().toLowerCase();
-    const storeUserId = storeDetails.userId;
-
-    if (currentUserId && storeUserId && currentUserId === storeUserId) return true;
-    if (currentUserEmail && storeEmail && currentUserEmail === storeEmail) return true;
-    return false;
+    return isStoreOwnerUser(storeDetails, user);
   }, [user, storeDetails]);
+
+  const {
+    isApprovedOrPrivate,
+    isPendingStatus,
+    isPaid,
+    isPaymentPending,
+    isExpired: isSubscriptionExpired,
+  } = getStoreSubscriptionState(storeDetails);
+
+  const isReconcilingRef = useRef(false);
+
+  // Auto-reconcile payment & refetch store state when returning to foreground from browser/UPI
+  useEffect(() => {
+    const checkAndReconcile = async () => {
+      if (!isStoreOwner || !storeDetails?.id || !isPaymentPending || !storeDetails?.paymentOrderId) {
+        return;
+      }
+      if (isReconcilingRef.current) return;
+      isReconcilingRef.current = true;
+      try {
+        const orderDetails = await verifyCashfreeMobileOrder(storeDetails.paymentOrderId);
+        if (orderDetails?.order_status === 'PAID' || orderDetails?.activated) {
+          await activateStoreSubscriptionAfterPayment(storeDetails.paymentOrderId, storeDetails.id);
+          await Promise.all([
+            queryClient.invalidateQueries({queryKey: ['getStoreDetails']}),
+            queryClient.invalidateQueries({queryKey: ['getUserDetails']}),
+            queryClient.invalidateQueries({queryKey: ['getProductsList']}),
+          ]);
+          await queryClient.refetchQueries({queryKey: ['getStoreDetails']});
+        }
+      } catch {
+        // Order still pending or unpaid
+      } finally {
+        isReconcilingRef.current = false;
+      }
+    };
+
+    checkAndReconcile();
+
+    const sub = AppState.addEventListener('change', nextState => {
+      if (nextState === 'active') {
+        if (isStoreOwner && (isPaymentPending || isPendingStatus)) {
+          queryClient.invalidateQueries({queryKey: ['getStoreDetails']});
+        }
+        checkAndReconcile();
+      }
+    });
+
+    return () => {
+      sub.remove();
+    };
+  }, [isStoreOwner, storeDetails?.id, storeDetails?.paymentOrderId, isPaymentPending, isPendingStatus]);
 
   const isStoreInactive = useMemo(() => {
     if (!storeDetails) return false;
@@ -108,26 +156,10 @@ const Vendor: React.FC<Props> = ({navigation, route}) => {
 
   const canAccessStoreShare = useMemo(() => {
     if (!storeDetails || !isStoreOwner) return false;
-    const status = storeDetails.vendorStatus?.toLowerCase();
-    const isApprovedOrPrivate = status === 'approved' || status === 'private';
-    const isPendingStatus = status === 'pending';
-    const isPaymentPending =
-      storeDetails.paymentStatus === 'pending' ||
-      storeDetails.paymentStatus === 'FAILED' ||
-      (isPendingStatus && storeDetails.paymentStatus?.toUpperCase() !== 'PAID');
-    const isPaid = storeDetails.paymentStatus?.toUpperCase() === 'PAID';
-
-    let subscriptionEndDate: Date | null = null;
-    if (storeDetails.subscriptionEndDate) {
-      const subEnd: any = storeDetails.subscriptionEndDate;
-      subscriptionEndDate = subEnd?.toDate ? subEnd.toDate() : new Date(subEnd);
-    }
-    const isSubscriptionExpired = subscriptionEndDate ? new Date() > subscriptionEndDate : false;
-
     return Boolean(
       isStoreOwner && isPaid && !isPaymentPending && !isSubscriptionExpired && isApprovedOrPrivate,
     );
-  }, [storeDetails, isStoreOwner]);
+  }, [storeDetails, isStoreOwner, isPaid, isPaymentPending, isSubscriptionExpired, isApprovedOrPrivate]);
 
   const handleQRPress = () => {
     if (storeDetails?.id && canAccessStoreShare) {

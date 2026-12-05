@@ -32,6 +32,9 @@ import {pickImageFromCamera, pickImageFromGallery, FilePickerResult} from '../..
 import {uploadFilePickerResult} from '../../services/firestore/imageUploadService';
 import {showErrorToast} from '../../utils/common/toastUtils';
 import TKModal from '../../components/Common/TKModal/TKModal';
+import {getStoreSubscriptionState} from '../../utils/common/storeStatusUtils';
+import {updateUserStore} from '../../services/firestore/storeFirestoreService';
+import {queryClient} from '../../../App';
 
 const StoreDetailsForm = () => {
   const {mutateAsync: createStoreAsync, isPending: createStoreLoader} = useCreateNewUserStore();
@@ -112,21 +115,14 @@ const StoreDetailsForm = () => {
     return storeDetailsInitialValues(storeDetails ?? undefined);
   }, [storeDetails]);
 
-  const isPendingStatus = storeDetails?.vendorStatus?.toLowerCase() === 'pending';
-  const isPaymentPending =
-    storeDetails?.paymentStatus === 'pending' ||
-    storeDetails?.paymentStatus === 'FAILED' ||
-    (isPendingStatus && storeDetails?.paymentStatus !== 'PAID');
-
-  const subscriptionEndDate = storeDetails?.subscriptionEndDate?.toDate
-    ? storeDetails.subscriptionEndDate.toDate()
-    : storeDetails?.subscriptionEndDate
-      ? new Date(storeDetails.subscriptionEndDate)
-      : null;
-
-  const isExpired = subscriptionEndDate ? subscriptionEndDate < new Date() : false;
-  const isSubscriptionActive =
-    isEdit && !isPaymentPending && !isExpired && storeDetails?.paymentStatus === 'PAID';
+  const {
+    isPaymentPending,
+    subscriptionEndDate,
+    isExpired,
+    isPaid,
+    isActive,
+  } = getStoreSubscriptionState(storeDetails);
+  const isSubscriptionActive = isEdit && isActive;
 
   const [selectedPlan, setSelectedPlan] = useState<PlanItem>({
     id: '12_months',
@@ -138,6 +134,44 @@ const StoreDetailsForm = () => {
   });
   const [isPlanModalVisible, setIsPlanModalVisible] = useState(false);
   const [isCashfreeLoading, setIsCashfreeLoading] = useState(false);
+
+  const handleLaunchEditPayment = async (planId: '3_months' | '12_months', amount: number) => {
+    if (!storeDetails?.id) return;
+    const orderId = `order_${storeDetails.id}_${Date.now()}`;
+    setIsCashfreeLoading(true);
+    try {
+      // 1. Create Cashfree order FIRST before touching Firestore
+      const checkoutUrl = await initiateCashfreeWebPayment({
+        orderId,
+        orderAmount: amount,
+        customerName: storeDetails.storeName || 'Store',
+        customerEmail: storeDetails.email || 'vendor@dealzhub.co.in',
+        customerPhone: storeDetails.phoneNumber?.toString() || '9999999999',
+      });
+
+      // 2. Persist paymentOrderId (without degrading already-PAID renewal status)
+      const updateFields: Record<string, any> = {
+        paymentOrderId: orderId,
+        subscriptionPlan: planId,
+        subscriptionAmount: amount,
+      };
+      if (!isPaid) {
+        updateFields.paymentStatus = 'pending';
+      }
+      await updateUserStore(user?.user?.id ?? '', updateFields);
+      await queryClient.invalidateQueries({queryKey: ['getStoreDetails']});
+
+      // 3. Open Cashfree checkout in browser
+      if (checkoutUrl) {
+        await Linking.openURL(checkoutUrl);
+      }
+    } catch (e: any) {
+      console.error('Payment launch error:', e);
+      Alert.alert('Payment Error', e?.message || 'Failed to open payment link');
+    } finally {
+      setIsCashfreeLoading(false);
+    }
+  };
 
   const handleSubmit = async (values: IStoreRequestBody) => {
     const normalizedEmail = values.email ? values.email.trim().toLowerCase() : '';
@@ -410,27 +444,11 @@ const StoreDetailsForm = () => {
                     type="primary"
                     style={{marginTop: moderateScale(10)}}
                     isLoading={isCashfreeLoading}
-                    onPress={async () => {
+                    onPress={() => {
                       if (!storeDetails?.id) return;
-                      const orderId = `order_${Date.now()}_${storeDetails.id.slice(0, 5)}`;
-                      setIsCashfreeLoading(true);
-                      try {
-                        const checkoutUrl = await initiateCashfreeWebPayment({
-                          orderId,
-                          orderAmount: storeDetails.subscriptionAmount || 2999,
-                          customerName: storeDetails.storeName || 'Store',
-                          customerEmail: storeDetails.email || 'vendor@dealzhub.co.in',
-                          customerPhone: storeDetails.phoneNumber?.toString() || '9999999999',
-                        });
-                        if (checkoutUrl) {
-                          await Linking.openURL(checkoutUrl);
-                        }
-                      } catch (e: any) {
-                        console.error('Payment launch error:', e);
-                        Alert.alert('Payment Error', e?.message || 'Failed to open payment link');
-                      } finally {
-                        setIsCashfreeLoading(false);
-                      }
+                      const planId = (storeDetails.subscriptionPlan === '3_months' ? '3_months' : '12_months');
+                      const amount = storeDetails.subscriptionAmount || (planId === '3_months' ? 899 : 2999);
+                      handleLaunchEditPayment(planId, amount);
                     }}
                   />
                 </View>
@@ -495,10 +513,14 @@ const StoreDetailsForm = () => {
               isVisible={isPlanModalVisible}
               onClose={() => setIsPlanModalVisible(false)}
               onSelectPlan={plan => {
-                setSelectedPlan(plan);
                 setIsPlanModalVisible(false);
+                if (isEdit && isExpired) {
+                  handleLaunchEditPayment(plan.id, plan.price);
+                } else {
+                  setSelectedPlan(plan);
+                }
               }}
-              initialPlanId={selectedPlan.id}
+              initialPlanId={(storeDetails?.subscriptionPlan === '3_months' ? '3_months' : selectedPlan.id)}
             />
 
             <TKModal

@@ -19,6 +19,7 @@ import {
 } from '../../services/vendor/cashfreeService';
 import {activateStoreSubscriptionAfterPayment, getStoreBasedOnUserIdData} from '../../services/firestore/storeFirestoreService';
 import {queryClient} from '../../../App';
+import {updateNewUserStatus} from '../../redux/userSlice';
 import Toast from 'react-native-toast-message';
 
 type PaymentStatusRouteProp = RouteProp<VendorStackParamList, 'PaymentStatus'>;
@@ -84,9 +85,15 @@ const PaymentStatusScreen: React.FC = () => {
             setStoreId(activationResult.store.id);
           }
 
-          // Refresh cached queries
-          queryClient.invalidateQueries({queryKey: ['storeDetails']});
-          queryClient.invalidateQueries({queryKey: ['userDetails']});
+          updateNewUserStatus(false);
+
+          // Refresh cached queries using exact queryKey prefixes from storeQueries & userQueries
+          await Promise.all([
+            queryClient.invalidateQueries({queryKey: ['getStoreDetails']}),
+            queryClient.invalidateQueries({queryKey: ['getUserDetails']}),
+            queryClient.invalidateQueries({queryKey: ['getProductsList']}),
+          ]);
+          await queryClient.refetchQueries({queryKey: ['getStoreDetails']});
 
           if (isMounted) {
             setStatus('success');
