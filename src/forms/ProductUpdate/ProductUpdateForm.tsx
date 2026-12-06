@@ -71,8 +71,15 @@ const ProductUpdateForm = () => {
     }, [categoryList]);
     const navigation = useNavigation();
     const initialValues: IProductFormValue = useMemo(() => {
-        return productDetailsInitalValues(storeDetails, productDetails);
-    }, [storeDetails, productDetails]);
+        const base = productDetailsInitalValues(storeDetails, productDetails);
+        const matchedCat = productDetails?.categoryId && categoryDropDownList
+            ? categoryDropDownList.find(item => item.value?.id === productDetails?.categoryId)
+            : null;
+        return {
+            ...base,
+            category: matchedCat ?? base.category,
+        };
+    }, [storeDetails, productDetails, categoryDropDownList]);
 
     const handleOnDeleteImage = (index = 0) => {
         formRef.current?.setFieldValue(
@@ -101,7 +108,8 @@ const ProductUpdateForm = () => {
             }
             const { images, category, name, isOutOfStock, ...rest } = values;
             const finalOutOfStock = Boolean(isOutOfStock);
-            const finalStatus = finalOutOfStock ? 'outofstock' : 'instock';
+            const finalSoldOut = Boolean(values.isSoldOut);
+            const finalStatus = finalOutOfStock ? 'outofstock' : (finalSoldOut ? 'soldout' : 'instock');
             const imagePath = `images/${toSnakeCase(values?.store?.id ?? '')}/${toSnakeCase(name ?? '')}`;
             const updatedImages = await Promise.all(
                 images.map(item => {
@@ -140,21 +148,14 @@ const ProductUpdateForm = () => {
             setIsLoader(false);
         }
     };
-    useEffect(() => {
-        if (categoryDropDownList && productDetails?.categoryId) {
-            formRef.current?.setFieldValue(
-                'category',
-                categoryDropDownList.find(item => item.value?.id === productDetails?.categoryId),
-            );
-        }
-    }, [categoryDropDownList, productDetails?.categoryId]);
 
     const handleUpdate = async (values: IProductFormValue) => {
         let updatedImages: string[] = [];
         try {
             const { images, category, isOutOfStock, ...rest } = values;
             const finalOutOfStock = Boolean(isOutOfStock);
-            const finalStatus = finalOutOfStock ? 'outofstock' : 'instock';
+            const finalSoldOut = Boolean(values.isSoldOut);
+            const finalStatus = finalOutOfStock ? 'outofstock' : (finalSoldOut ? 'soldout' : 'instock');
             let finalImages = images.filter(item => item.apiUri).map(item => item.apiUri);
             const newImages = images.filter(item => !item.apiUri);
 
@@ -250,6 +251,7 @@ const ProductUpdateForm = () => {
             />
             <Formik<IProductFormValue>
                 initialValues={initialValues}
+                enableReinitialize={true}
                 validationSchema={productValidationsSchema}
                 onSubmit={handleSubmit}
                 innerRef={formRef}>
@@ -953,7 +955,11 @@ const ProductUpdateForm = () => {
                                     <TKRadioButton
                                         value={values.isSoldOut}
                                         buttonName={strings('labels.isSoldOut')}
-                                        onSelect={data => setFieldValue('isSoldOut', !data)}
+                                        onSelect={data => {
+                                            const nextVal = !data;
+                                            setFieldValue('isSoldOut', nextVal);
+                                            setFieldValue('status', values.isOutOfStock ? 'outofstock' : (nextVal ? 'soldout' : 'instock'));
+                                        }}
                                         isSelected={values.isSoldOut}
                                     />
                                     <TKRadioButton
@@ -962,7 +968,7 @@ const ProductUpdateForm = () => {
                                         onSelect={data => {
                                             const nextVal = !data;
                                             setFieldValue('isOutOfStock', nextVal);
-                                            setFieldValue('status', nextVal ? 'outofstock' : 'instock');
+                                            setFieldValue('status', nextVal ? 'outofstock' : (values.isSoldOut ? 'soldout' : 'instock'));
                                         }}
                                         isSelected={values.isOutOfStock}
                                     />
@@ -983,7 +989,7 @@ const ProductUpdateForm = () => {
                             title={strings('button.continue')}
                             onPress={() => handleSubmit()}
                             isLoading={createProductLoader || isLoader || updateProductLoader}
-                            isDisabled={!isValid || !dirty}
+                            isDisabled={isUpdate ? !dirty : (!isValid || !dirty)}
                         />
                     </View>
                 )}

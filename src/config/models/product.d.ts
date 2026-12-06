@@ -16,7 +16,7 @@ export interface IProductTable {
   actualPrice: string;
   discountPrice: string;
   // stockAccount: number;
-  status: 'instock' | 'outofstock';
+  status: 'instock' | 'outofstock' | 'soldout';
   categoryId: string;
   category: ICategoryTable;
   isSecondHand: boolean;

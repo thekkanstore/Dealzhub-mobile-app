@@ -44,7 +44,8 @@ async function createNewProduct(
     const productId = newProductRef.id;
 
     const isOutOfStock = Boolean(productData.isOutOfStock || (productData as any).status === 'outofstock');
-    const status = isOutOfStock ? 'outofstock' : 'instock';
+    const isSoldOut = Boolean(productData.isSoldOut || (productData as any).status === 'soldout');
+    const status = isOutOfStock ? 'outofstock' : (isSoldOut ? 'soldout' : 'instock');
 
     const newProductData = {
       ...productData,
@@ -95,7 +96,12 @@ async function updateProductDetails(
     const isOutOfStock = productData.isOutOfStock !== undefined
       ? Boolean(productData.isOutOfStock)
       : ((productData as any).status !== undefined ? (productData as any).status === 'outofstock' : undefined);
-    const status = isOutOfStock !== undefined ? (isOutOfStock ? 'outofstock' : 'instock') : undefined;
+    const isSoldOut = productData.isSoldOut !== undefined
+      ? Boolean(productData.isSoldOut)
+      : ((productData as any).status !== undefined ? (productData as any).status === 'soldout' : undefined);
+    const status = (isOutOfStock !== undefined || isSoldOut !== undefined)
+      ? (isOutOfStock ? 'outofstock' : (isSoldOut ? 'soldout' : 'instock'))
+      : undefined;
 
     const newProductData: any = {
       ...productData,
@@ -107,6 +113,11 @@ async function updateProductDetails(
 
     if (isOutOfStock !== undefined) {
       newProductData.isOutOfStock = isOutOfStock;
+    }
+    if (isSoldOut !== undefined) {
+      newProductData.isSoldOut = isSoldOut;
+    }
+    if (status !== undefined) {
       newProductData.status = status;
     }
 

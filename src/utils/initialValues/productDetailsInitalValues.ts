@@ -32,12 +32,14 @@ export const productDetailsInitalValues = (
     discountPrice: productDetails?.discountPrice ?? '',
     category: null,
     images,
-    status: ((productDetails?.isOutOfStock || productDetails?.status === 'outofstock')
+    status: (Boolean(productDetails?.isOutOfStock || productDetails?.status === 'outofstock')
       ? 'outofstock'
-      : 'instock') as 'outofstock' | 'instock',
+      : Boolean(productDetails?.isSoldOut || productDetails?.status === 'soldout')
+        ? 'soldout'
+        : 'instock') as 'outofstock' | 'soldout' | 'instock',
     isSecondHand: productDetails?.isSecondHand ?? false,
     isActive: productDetails?.isActive ?? true,
-    isSoldOut: productDetails?.isSoldOut ?? false,
+    isSoldOut: Boolean(productDetails?.isSoldOut || productDetails?.status === 'soldout'),
     isOutOfStock: Boolean(productDetails?.isOutOfStock || productDetails?.status === 'outofstock'),
     storeId: productDetails?.store?.id ?? storeDetails?.id ?? '',
     store: (productDetails?.store ?? storeDetails) as any,
