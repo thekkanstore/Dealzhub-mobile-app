@@ -18,20 +18,24 @@ interface ProductItemProps {
 }
 
 const ProductCard: React.FC<ProductItemProps> = ({product, onPress, isVendor, isFavorite = false}) => {
+  const isSoldOutFlag = Boolean(product?.isSoldOut || product?.status === 'soldout');
+  const isOutOfStockFlag = Boolean(product?.isOutOfStock || product?.status === 'outofstock');
+  const isUnavailable = isSoldOutFlag || isOutOfStockFlag;
+
   const renderStatus = () => {
-    if (!product?.isOutOfStock && !product?.isSoldOut) {
+    if (!isUnavailable) {
       return null;
     }
-    if (product?.isSoldOut) {
+    if (isSoldOutFlag) {
       return (
-        <View style={styles.statusContainer}>
+        <View pointerEvents="none" style={styles.statusContainer}>
           <Text style={styles.statusText}>Sold Out</Text>
         </View>
       );
     }
-    if (product?.isOutOfStock) {
+    if (isOutOfStockFlag) {
       return (
-        <View style={styles.statusContainer}>
+        <View pointerEvents="none" style={styles.statusContainer}>
           <Text style={styles.statusText}>Out of Stock</Text>
         </View>
       );
@@ -43,7 +47,7 @@ const ProductCard: React.FC<ProductItemProps> = ({product, onPress, isVendor, is
       <Pressable
         style={[
           styles.productCard,
-          product?.isOutOfStock || product?.isSoldOut ? styles.productCardDisabled : {},
+          isUnavailable ? styles.productCardDisabled : {},
         ]}
         onPress={onPress}>
         <View>

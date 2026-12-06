@@ -28,7 +28,14 @@ const TKRadioButton = <T,>({
   const style = useCustomStyle();
   const renderButtonName = () => {
     if (typeof buttonName === 'string') {
-      return <Text style={[style.buttonText, textStyle]}>{buttonName}</Text>;
+      return (
+        <TouchableOpacity
+          disabled={disabled}
+          activeOpacity={0.7}
+          onPress={() => onSelect(value)}>
+          <Text style={[style.buttonText, textStyle]}>{buttonName}</Text>
+        </TouchableOpacity>
+      );
     }
     return buttonName;
   };
