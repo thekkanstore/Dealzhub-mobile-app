@@ -3,6 +3,7 @@ import {
   Animated,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
   ScrollView,
@@ -20,6 +21,8 @@ import {VendorScreenNavigationProp} from '../../../navigation/rootparamstypes';
 import {useNavigation, useFocusEffect} from '@react-navigation/native';
 import {IProductTable} from '../../../config/models/product';
 import {navigationStrings} from '../../../navigation/navigationStrings';
+import {TKSearchIcon} from '../../Common/Icons/TKSearchIcon';
+import {TKCloseCircleIcon} from '../../Common/Icons/TKCircledCloseIcon';
 
 export interface HeaderTabItem {
   id?: string;
@@ -52,6 +55,7 @@ const CategoryHeaderTabBar: React.FC<Props> = ({
 }) => {
   const [activeTab, setActiveTab] = useState(headerTabItems[0]);
   const [selectedSubCategoryId, setSelectedSubCategoryId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const navigation = useNavigation<VendorScreenNavigationProp>();
   const flatListRef = useRef<FlatList>(null);
   const productListRef = useRef<any>(null);
@@ -169,6 +173,39 @@ const CategoryHeaderTabBar: React.FC<Props> = ({
       refetch();
     }, [refetch]),
   );
+
+  const renderSearchBar = () => {
+    const isAllProducts = activeTab?.id === CategoryListHeaderTabs.ALL_PRODUCTS;
+    const placeholder = isAllProducts
+      ? 'Search all products in store...'
+      : `Search in ${activeTab?.title || 'category'}...`;
+
+    return (
+      <View style={styles.searchWrapper}>
+        <View style={styles.searchInputBox}>
+          <TKSearchIcon width={moderateScale(18)} height={moderateScale(18)} color="#64748B" />
+          <TextInput
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder={placeholder}
+            placeholderTextColor="#94A3B8"
+            style={styles.searchInput}
+            returnKeyType="search"
+            autoCorrect={false}
+            autoCapitalize="none"
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity
+              onPress={() => setSearchQuery('')}
+              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
+              activeOpacity={0.7}>
+              <TKCloseCircleIcon width={moderateScale(18)} height={moderateScale(18)} color="#64748B" />
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+    );
+  };
 
   const renderSubCategoriesFilter = () => {
     if (!showSubCategories || subCategories.length === 0) return null;
@@ -306,6 +343,7 @@ const CategoryHeaderTabBar: React.FC<Props> = ({
               }}
             />
           </View>
+          {renderSearchBar()}
           {renderSubCategoriesFilter()}
         </View>
       </Animated.View>
@@ -320,6 +358,7 @@ const CategoryHeaderTabBar: React.FC<Props> = ({
         onProductPress={handleOnPressItem}
         isVendor={!isFromProductDetails}
         selectedSubCategoryId={selectedSubCategoryId}
+        searchQuery={searchQuery}
         onScroll={Animated.event(
           [{nativeEvent: {contentOffset: {y: scrollY}}}],
           {useNativeDriver: true},
@@ -347,6 +386,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 10,
+    elevation: 2,
     backgroundColor: colors.primaryBackgroundColor || '#FFFFFF',
   },
   scrollerWrapper: {
@@ -354,6 +394,31 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: '#F1F5F9',
     paddingVertical: moderateScale(8),
+  },
+  searchWrapper: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: moderateScale(16),
+    paddingVertical: moderateScale(8),
+    borderBottomWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  searchInputBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: moderateScale(12),
+    paddingHorizontal: moderateScale(12),
+    height: moderateScale(40),
+    gap: moderateScale(8),
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: fontScale(13.5),
+    fontFamily: fontFamily.regular,
+    color: '#0F172A',
+    paddingVertical: 0,
   },
   contentContainerStyle: {
     paddingHorizontal: moderateScale(16),

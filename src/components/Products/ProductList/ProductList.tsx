@@ -9,7 +9,7 @@ import {
   RefreshControl,
   ListRenderItem,
 } from 'react-native';
-import {useGetProductsList} from '../../../react-queries/product/productQueries';
+import {useGetAllStoreProducts, useGetProductsList} from '../../../react-queries/product/productQueries';
 import {useGetUserDetails} from '../../../react-queries/user/userQueries';
 import {IProductTable} from '../../../config/models/product';
 import {colors} from '../../../config/styles/colors';
@@ -31,6 +31,7 @@ interface ProductListProps {
   ListHeaderComponent?: React.ComponentType<any> | React.ReactElement | null;
   ListFooterComponent?: React.ComponentType<any> | React.ReactElement | null;
   selectedSubCategoryId?: string | null;
+  searchQuery?: string;
   location?: string;
   onScroll?: any;
   scrollEventThrottle?: number;
@@ -47,11 +48,15 @@ const ProductList = React.forwardRef<any, ProductListProps>(({
   isActive,
   isVendor,
   selectedSubCategoryId,
+  searchQuery,
   location,
   onScroll,
   scrollEventThrottle = 16,
   contentContainerStyle,
 }, ref) => {
+  const trimmedSearch = searchQuery?.trim() ?? '';
+  const isStoreSearchActive = Boolean(trimmedSearch && storeId);
+
   const {
     data,
     fetchNextPage,
@@ -63,8 +68,17 @@ const ProductList = React.forwardRef<any, ProductListProps>(({
     error,
   } = useGetProductsList({storeId, categoryId, limit, isActive, location});
 
+  const {
+    data: allStoreProducts = [],
+    isLoading: isLoadingAllStoreProducts,
+    isRefetching: isRefetchingAllStoreProducts,
+    refetch: refetchAllStoreProducts,
+  } = useGetAllStoreProducts(storeId, isStoreSearchActive);
+
   const products = React.useMemo(() => {
-    let allProducts = data?.pages.flatMap(page => page.products) || [];
+    let allProducts: IProductTable[] = isStoreSearchActive
+      ? allStoreProducts
+      : data?.pages.flatMap(page => page.products) || [];
     if (!isVendor) {
       allProducts = allProducts.filter(p => {
         const store = p.store;
@@ -89,16 +103,43 @@ const ProductList = React.forwardRef<any, ProductListProps>(({
         return true;
       });
     }
+    if (isStoreSearchActive && categoryId) {
+      allProducts = allProducts.filter(
+        p => p.categoryId === categoryId || p.category?.id === categoryId,
+      );
+    }
     if (selectedSubCategoryId) {
       allProducts = allProducts.filter(p => p.subcategoryIds?.includes(selectedSubCategoryId));
     }
+    if (trimmedSearch) {
+      const searchWords = trimmedSearch.toLowerCase().split(/\s+/).filter(Boolean);
+      allProducts = allProducts.filter(p => {
+        const productNameLower = (p.name || p.nameLower || '').toLowerCase();
+        const tokens: string[] = Array.isArray((p as any).searchTokens)
+          ? (p as any).searchTokens
+          : [];
+        return searchWords.every(
+          word => productNameLower.includes(word) || tokens.includes(word),
+        );
+      });
+    }
     return allProducts;
-  }, [data?.pages, isVendor, storeId, selectedSubCategoryId]);
+  }, [
+    isStoreSearchActive,
+    allStoreProducts,
+    data?.pages,
+    isVendor,
+    storeId,
+    categoryId,
+    selectedSubCategoryId,
+    trimmedSearch,
+  ]);
 
   // If in-memory filter eliminated all items in the current page, but more pages exist in Firestore,
   // auto-fetch next page so the user isn't stuck on an unscrollable empty screen
   React.useEffect(() => {
     if (
+      !isStoreSearchActive &&
       hasNextPage &&
       !isFetchingNextPage &&
       !isLoading &&
@@ -107,7 +148,15 @@ const ProductList = React.forwardRef<any, ProductListProps>(({
     ) {
       fetchNextPage();
     }
-  }, [hasNextPage, isFetchingNextPage, isLoading, products.length, data?.pages?.length, fetchNextPage]);
+  }, [
+    isStoreSearchActive,
+    hasNextPage,
+    isFetchingNextPage,
+    isLoading,
+    products.length,
+    data?.pages?.length,
+    fetchNextPage,
+  ]);
 
   const {data: userDetails} = useGetUserDetails(true);
   const favorites = userDetails?.favorites || [];
@@ -126,14 +175,14 @@ const ProductList = React.forwardRef<any, ProductListProps>(({
 
   const renderFooter = () => (
     <View style={styles.footerContainer}>
-      <TKRenderIf isRender={isFetchingNextPage}>
+      <TKRenderIf isRender={!isStoreSearchActive && isFetchingNextPage}>
         <ActivityIndicator
           size="small"
           color={colors.primaryButtonBackgroundColor}
           style={styles.loader}
         />
       </TKRenderIf>
-      <TKRenderIf isRender={!hasNextPage && products.length > 0 && !isLoading}>
+      <TKRenderIf isRender={(isStoreSearchActive || !hasNextPage) && products.length > 0 && !isLoading}>
         <Text style={styles.endText}>No more products</Text>
       </TKRenderIf>
       {ListFooterComponent && typeof ListFooterComponent === 'function' && <ListFooterComponent />}
@@ -142,18 +191,22 @@ const ProductList = React.forwardRef<any, ProductListProps>(({
   );
 
   const handleLoadMore = () => {
-    if (hasNextPage && !isFetchingNextPage) {
+    if (!isStoreSearchActive && hasNextPage && !isFetchingNextPage) {
       fetchNextPage();
     }
   };
 
   const handleRefresh = () => {
     refetch();
+    if (storeId) {
+      refetchAllStoreProducts();
+    }
   };
 
-  const isInitialLoading =
-    (isLoading && products.length === 0) ||
-    (hasNextPage && products.length === 0 && (data?.pages?.length ?? 0) > 0);
+  const isInitialLoading = isStoreSearchActive
+    ? isLoadingAllStoreProducts && products.length === 0
+    : (isLoading && products.length === 0) ||
+      (hasNextPage && products.length === 0 && (data?.pages?.length ?? 0) > 0);
 
   return (
     <Animated.FlatList
@@ -171,7 +224,11 @@ const ProductList = React.forwardRef<any, ProductListProps>(({
         ) : (
           <TKNoProductFound
             title={
-              error ? strings('labels.failedToLoadProducts') : strings('labels.sorryNoResultFound')
+              error
+                ? strings('labels.failedToLoadProducts')
+                : trimmedSearch
+                ? `No products matching "${trimmedSearch}"`
+                : strings('labels.sorryNoResultFound')
             }
           />
         )
@@ -180,11 +237,12 @@ const ProductList = React.forwardRef<any, ProductListProps>(({
       columnWrapperStyle={styles.row}
       refreshControl={
         <RefreshControl
-          refreshing={isRefetching}
+          refreshing={isStoreSearchActive ? isRefetchingAllStoreProducts : isRefetching}
           onRefresh={handleRefresh}
           colors={[colors.primaryButtonBackgroundColor]}
         />
       }
+      keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       onScroll={onScroll}
       scrollEventThrottle={scrollEventThrottle}
