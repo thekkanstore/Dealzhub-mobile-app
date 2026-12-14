@@ -8,6 +8,7 @@ import TKButton from '../../components/Common/TKButton/TKButton';
 import {colors} from '../../config/styles/colors';
 import {navigationStrings} from '../../navigation/navigationStrings';
 import {useGetStoreDetails} from '../../react-queries/store/storeQueries';
+import {useGetAllStoreProducts} from '../../react-queries/product/productQueries';
 import TKRenderIf from '../../components/Common/TKRenderIf/TKRenderIf';
 import StoreDetailsCard from '../../components/Vendor/StoreDetailsCard/StoreDetailsCard';
 import {VendorScreenNavigationProp, VendorStackParamList} from '../../navigation/rootparamstypes';
@@ -34,6 +35,7 @@ const Vendor: React.FC<Props> = ({navigation, route}) => {
   const {isFromProductDetails = false, storeId = ''} = route.params || {};
   const {data: storeDetails, isPending} = useGetStoreDetails(storeId);
   const {data: categoryList} = useGetCategoriesList();
+  const {data: allStoreProducts = []} = useGetAllStoreProducts(storeDetails?.id);
   const {user, isGuest} = useAppSelector(state => state.user);
 
   const isStoreOwner = useMemo(() => {
@@ -199,21 +201,54 @@ const Vendor: React.FC<Props> = ({navigation, route}) => {
       key: 'all',
       image: null,
     };
-    if (!categoryList) return [allProductsTab];
-    const categoriesTabs =
-      storeDetails?.categories
-        ?.map(item => {
-          const category = categoryList.find(cat => cat.id === item);
-          return {
-            id: category?.id,
-            title: category?.name,
-            key: category?.id,
-            image: category?.image || null,
-          };
-        })
-        ?.filter(item => !!item) ?? [];
+
+    const catIds = new Set<string>();
+    const rawStoreCategories = storeDetails?.categories as string[] | string | undefined;
+    if (Array.isArray(rawStoreCategories)) {
+      rawStoreCategories.forEach(c => {
+        if (typeof c === 'string' && c.trim()) {
+          catIds.add(c.trim());
+        }
+      });
+    } else if (typeof rawStoreCategories === 'string' && rawStoreCategories.trim()) {
+      catIds.add(rawStoreCategories.trim());
+    }
+
+    const fallbackCatMap = new Map<string, {id: string; name?: string; image?: string | null}>();
+    for (const product of allStoreProducts) {
+      const cid = product?.categoryId || product?.category?.id;
+      if (cid) {
+        catIds.add(cid);
+        if (product?.category && !fallbackCatMap.has(cid)) {
+          fallbackCatMap.set(cid, product.category);
+        }
+      }
+    }
+
+    const seenIds = new Set<string>();
+    const seenNames = new Set<string>();
+    const categoriesTabs: Array<{id: string; title: string; key: string; image: string | null}> = [];
+
+    catIds.forEach(cid => {
+      const cat =
+        categoryList?.find(c => c.id === cid) ||
+        fallbackCatMap.get(cid);
+      if (!cat?.id || !cat?.name) return;
+      const normName = cat.name.trim().toLowerCase();
+      if (!seenIds.has(cat.id) && (!normName || !seenNames.has(normName))) {
+        seenIds.add(cat.id);
+        if (normName) seenNames.add(normName);
+        categoriesTabs.push({
+          id: cat.id,
+          title: cat.name,
+          key: cat.id,
+          image: cat.image || null,
+        });
+      }
+    });
+
     return [allProductsTab, ...categoriesTabs];
-  }, [categoryList, storeDetails]);
+  }, [categoryList, storeDetails, allStoreProducts]);
 
   return (
     <View style={style.container}>

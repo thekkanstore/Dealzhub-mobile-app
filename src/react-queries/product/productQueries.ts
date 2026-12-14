@@ -11,6 +11,7 @@ import {
   createNewProduct,
   getProductsList,
   getProductsListWithDetails,
+  getAllStoreProducts,
   getProductById,
   updateProductDetails,
   updateProductStatus,
@@ -37,6 +38,7 @@ export const useAddNewProduct = () => {
     },
     onSuccess: data => {
       queryClient.invalidateQueries({queryKey: ['getProductsList']});
+      queryClient.invalidateQueries({queryKey: ['getAllStoreProducts']});
       queryClient.invalidateQueries({queryKey: ['getProductById', data.productId]});
     },
     onError: error => {
@@ -59,6 +61,7 @@ export const useUpdateProductStatus = () => {
     },
     onSuccess: data => {
       queryClient.invalidateQueries({queryKey: ['getProductsList']});
+      queryClient.invalidateQueries({queryKey: ['getAllStoreProducts']});
       queryClient.invalidateQueries({queryKey: ['getProductById', data.productId]});
     },
     onError: error => {
@@ -81,6 +84,7 @@ export const useDeleteProduct = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({queryKey: ['getProductsList']});
+      queryClient.invalidateQueries({queryKey: ['getAllStoreProducts']});
     },
     onError: error => {
       errorHandler(error);
@@ -104,6 +108,7 @@ export const useUpdateProduct = () => {
     },
     onSuccess: data => {
       queryClient.invalidateQueries({queryKey: ['getProductsList']});
+      queryClient.invalidateQueries({queryKey: ['getAllStoreProducts']});
       queryClient.invalidateQueries({queryKey: ['getProductById', data.productId]});
     },
     onError: error => {
@@ -174,6 +179,15 @@ export const useGetProductById = (productId: string) => {
       }
     },
     enabled: !!productId,
+  });
+};
+
+export const useGetAllStoreProducts = (storeId?: string, enabled = true) => {
+  return useQuery({
+    queryKey: ['getAllStoreProducts', storeId],
+    queryFn: () => getAllStoreProducts(storeId ?? ''),
+    enabled: Boolean(storeId) && enabled,
+    staleTime: 60 * 1000,
   });
 };
 

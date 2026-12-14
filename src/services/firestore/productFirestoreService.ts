@@ -534,10 +534,59 @@ export async function updateAllProductsWithSearchTokens() {
     console.error('Error updating products:', error);
   }
 }
+async function getAllStoreProducts(storeId: string): Promise<IProduct[]> {
+  try {
+    if (!storeId) return [];
+
+    const snapshot = await firestore()
+      .collection(FireStoreCollections.PRODUCTS)
+      .where('storeId', '==', storeId)
+      .get();
+
+    const products: IProductTable[] = snapshot.docs.map(
+      (doc: any) =>
+        ({
+          ...doc.data(),
+          id: doc.id,
+        }) as unknown as IProductTable,
+    );
+
+    if (products.length === 0) return [];
+
+    const getMillis = (val: any) => {
+      if (!val) return 0;
+      if (typeof val.toMillis === 'function') return val.toMillis();
+      if (typeof val.seconds === 'number') return val.seconds * 1000;
+      const ms = new Date(val).getTime();
+      return Number.isNaN(ms) ? 0 : ms;
+    };
+    products.sort((a, b) => getMillis(b.createdAt) - getMillis(a.createdAt));
+
+    const uniqueCategoryIds = [
+      ...new Set(products.map(p => p.categoryId).filter(Boolean)),
+    ];
+
+    const [storesMap, categoriesMap] = await Promise.all([
+      batchGetStores([storeId]),
+      batchGetCategories(uniqueCategoryIds),
+    ]);
+
+    return products.map(product => ({
+      ...product,
+      store: storesMap[product.storeId] || product.store,
+      category: categoriesMap[product.categoryId] || product.category,
+    })) as IProduct[];
+  } catch (error: any) {
+    console.error('Error fetching all store products:', error);
+    return [];
+  }
+}
+
 export {
   createNewProduct,
   getProductsList,
   getProductsListWithDetails,
+  getAllStoreProducts,
   getProductById,
   updateProductDetails,
   updateProductStatus,
