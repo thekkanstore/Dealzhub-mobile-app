@@ -74,17 +74,21 @@ const StoreDetailsCard: React.FC<Props> = ({
         {!!(storeDetails?.email || storeDetails?.phoneNumber) && (
           <View style={styles.contactContainer}>
             {!!storeDetails?.email && (
-              <View style={styles.contactItem}>
-                <Text style={styles.infoIcon}>✉️</Text>
-                <Text style={styles.infoText} numberOfLines={1}>
+              <View style={styles.emailItem}>
+                <Text style={styles.contactIcon}>✉️</Text>
+                <Text
+                  style={styles.contactEmailText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}>
                   {storeDetails.email}
                 </Text>
               </View>
             )}
             {!!storeDetails?.phoneNumber && (
-              <View style={styles.contactItem}>
-                <Text style={styles.infoIcon}>📞</Text>
-                <Text style={styles.infoText} numberOfLines={1}>
+              <View style={styles.phoneItem}>
+                <Text style={styles.contactIcon}>📞</Text>
+                <Text style={styles.contactPhoneText} numberOfLines={1}>
                   {storeDetails.phoneNumber}
                 </Text>
               </View>
@@ -136,14 +140,14 @@ export default StoreDetailsCard;
 
 const styles = StyleSheet.create({
   container: {
-    gap: moderateScale(12),
+    gap: moderateScale(10),
     paddingHorizontal: moderateScale(16),
-    paddingVertical: moderateScale(10),
+    paddingVertical: moderateScale(8),
   },
   bioContainer: {
     backgroundColor: '#F9FAFB',
-    paddingHorizontal: moderateScale(14),
-    paddingVertical: moderateScale(10),
+    paddingHorizontal: moderateScale(12),
+    paddingVertical: moderateScale(8),
     borderRadius: moderateScale(10),
     borderLeftWidth: 3,
     borderLeftColor: colors.primaryButtonBackgroundColor || '#064E3B',
@@ -151,47 +155,72 @@ const styles = StyleSheet.create({
   bioText: {
     color: '#374151',
     fontFamily: fontFamily.regular,
-    fontSize: fontScale(14),
-    lineHeight: fontScale(21),
+    fontSize: fontScale(13.5),
+    lineHeight: fontScale(20),
   },
   infoCard: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     borderRadius: moderateScale(10),
-    paddingHorizontal: moderateScale(14),
-    paddingVertical: moderateScale(10),
-    gap: moderateScale(8),
+    paddingHorizontal: moderateScale(12),
+    paddingVertical: moderateScale(8),
+    gap: moderateScale(6),
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: moderateScale(8),
+    gap: moderateScale(6),
   },
   infoIcon: {
-    fontSize: fontScale(14),
+    fontSize: fontScale(13),
     marginTop: moderateScale(1),
   },
   infoText: {
     flex: 1,
     color: '#4B5563',
     fontFamily: fontFamily.medium,
-    fontSize: fontScale(13),
-    lineHeight: fontScale(19),
+    fontSize: fontScale(12.5),
+    lineHeight: fontScale(18),
   },
   contactContainer: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: moderateScale(12),
-    paddingTop: moderateScale(4),
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: moderateScale(8),
+    paddingTop: moderateScale(6),
     borderTopWidth: 1,
     borderTopColor: '#F3F4F6',
   },
-  contactItem: {
+  emailItem: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: moderateScale(6),
-    minWidth: '45%',
+    gap: moderateScale(4),
+  },
+  phoneItem: {
+    flexShrink: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: moderateScale(4),
+    marginLeft: 'auto',
+  },
+  contactIcon: {
+    fontSize: fontScale(12),
+  },
+  contactEmailText: {
+    flexShrink: 1,
+    color: '#4B5563',
+    fontFamily: fontFamily.medium,
+    fontSize: fontScale(12),
+    lineHeight: fontScale(17),
+  },
+  contactPhoneText: {
+    color: '#4B5563',
+    fontFamily: fontFamily.medium,
+    fontSize: fontScale(12),
+    lineHeight: fontScale(17),
   },
   buttonContainer: {
     flexDirection: 'row',
